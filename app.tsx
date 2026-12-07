@@ -571,14 +571,9 @@ export default function App() {
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
           
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-9 h-9 rounded-xl bg-[#007AFF] flex items-center justify-center text-white font-bold text-lg shadow-sm">
-                🌱
-              </div>
-              <div>
-                <h1 className="font-bold text-xl tracking-tight leading-none">EcoBudget</h1>
-                <p className="text-xs opacity-60">Smart HCI Financial Manager</p>
-              </div>
+            <div>
+              <h1 className="font-bold text-xl tracking-tight leading-none">EcoBudget</h1>
+              <p className="text-xs opacity-60">Smart HCI Financial Manager</p>
             </div>
 
             <div className="flex md:hidden items-center gap-2">
