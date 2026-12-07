@@ -86,6 +86,39 @@ function useAnimatedNumber(targetValue, duration = 800, disabled = false) {
 
 // --- INITIAL MOCK DATA & CONSTANTS ---
 const CATEGORIES = ['Food & Dining', 'Transportation', 'Utilities', 'Entertainment', 'Health', 'Income'];
+const formatDZD = (amount) => new Intl.NumberFormat('fr-DZ', { maximumFractionDigits: 0 }).format(amount);
+
+const LEGACY_DEMO_MIGRATIONS = {
+  transactions: [
+    { id: 1, oldValues: { amount: 84.5 }, updates: { amount: 12500 } },
+    { id: 2, oldValues: { amount: 60 }, updates: { description: 'Monthly bus & tram pass', amount: 2500, note: 'Monthly city transport pass' } },
+    { id: 3, oldValues: { amount: 1250 }, updates: { amount: 85000 } },
+    { id: 4, oldValues: { amount: 95.2 }, updates: { amount: 5800 } },
+    { id: 5, oldValues: { amount: 28.99 }, updates: { amount: 2800 } }
+  ],
+  budgets: [
+    { id: 1, oldValues: { limit: 350 }, updates: { limit: 45000 } },
+    { id: 2, oldValues: { limit: 120 }, updates: { limit: 8000 } },
+    { id: 3, oldValues: { limit: 150 }, updates: { limit: 7000 } },
+    { id: 3, oldValues: { limit: 10000 }, updates: { limit: 7000 } },
+    { id: 4, oldValues: { limit: 100 }, updates: { limit: 7000 } },
+    { id: 5, oldValues: { limit: 80 }, updates: { limit: 10000 } }
+  ],
+  savingsGoals: [
+    { id: 1, oldValues: { current: 1450, target: 2200 }, updates: { current: 95000, target: 280000 } },
+    { id: 2, oldValues: { current: 3200, target: 5000 }, updates: { current: 120000, target: 300000 } },
+    { id: 3, oldValues: { current: 650, target: 1500 }, updates: { current: 30000, target: 100000 } }
+  ]
+};
+
+function migrateLegacyRecords(records, migrations) {
+  return records.map((record) => {
+    const migration = migrations.find(({ id, oldValues }) =>
+      record.id === id && Object.entries(oldValues).every(([key, value]) => record[key] === value)
+    );
+    return migration ? { ...record, ...migration.updates } : record;
+  });
+}
 
 function CategoryIcon({ category, className = "w-4 h-4" }) {
   switch (category) {
@@ -107,25 +140,25 @@ function CategoryIcon({ category, className = "w-4 h-4" }) {
 }
 
 const INITIAL_TRANSACTIONS = [
-  { id: 1, description: 'Organic Grocery Market', amount: 84.50, category: 'Food & Dining', type: 'expense', date: '2026-03-28', note: 'Weekly produce & pantry items' },
-  { id: 2, description: 'Metro Travel Pass', amount: 60.00, category: 'Transportation', type: 'expense', date: '2026-03-27', note: 'Monthly subway refill' },
-  { id: 3, description: 'Client Consulting Retainer', amount: 1250.00, category: 'Income', type: 'income', date: '2026-03-25', note: 'Q1 UI Audits' },
-  { id: 4, description: 'Electric Power Bill', amount: 95.20, category: 'Utilities', type: 'expense', date: '2026-03-22', note: 'Seasonal heating' },
-  { id: 5, description: 'Cinema & Snack Package', amount: 28.99, category: 'Entertainment', type: 'expense', date: '2026-03-20', note: 'Weekend movie ticket' }
+  { id: 1, description: 'Organic Grocery Market', amount: 12500, category: 'Food & Dining', type: 'expense', date: '2026-03-28', note: 'Weekly produce & pantry items' },
+  { id: 2, description: 'Monthly bus & tram pass', amount: 2500, category: 'Transportation', type: 'expense', date: '2026-03-27', note: 'Monthly city transport pass' },
+  { id: 3, description: 'Client Consulting Retainer', amount: 85000, category: 'Income', type: 'income', date: '2026-03-25', note: 'Monthly consulting income' },
+  { id: 4, description: 'Electric Power Bill', amount: 5800, category: 'Utilities', type: 'expense', date: '2026-03-22', note: 'Monthly electricity and gas bill' },
+  { id: 5, description: 'Cinema & Snack Package', amount: 2800, category: 'Entertainment', type: 'expense', date: '2026-03-20', note: 'Cinema tickets and snacks' }
 ];
 
 const INITIAL_BUDGETS = [
-  { id: 1, category: 'Food & Dining', limit: 350 },
-  { id: 2, category: 'Transportation', limit: 120 },
-  { id: 3, category: 'Utilities', limit: 150 },
-  { id: 4, category: 'Entertainment', limit: 100 },
-  { id: 5, category: 'Health', limit: 80 }
+  { id: 1, category: 'Food & Dining', limit: 45000 },
+  { id: 2, category: 'Transportation', limit: 8000 },
+  { id: 3, category: 'Utilities', limit: 7000 },
+  { id: 4, category: 'Entertainment', limit: 7000 },
+  { id: 5, category: 'Health', limit: 10000 }
 ];
 
 const INITIAL_SAVINGS_GOALS = [
-  { id: 1, title: 'MacBook Pro M3', current: 1450, target: 2200, category: 'Tech', targetDate: '2026-06-30' },
-  { id: 2, title: 'Emergency Reserve', current: 3200, target: 5000, category: 'Safety', targetDate: '2026-12-31' },
-  { id: 3, title: 'Summer Travel Fund', current: 650, target: 1500, category: 'Travel', targetDate: '2026-08-15' }
+  { id: 1, title: 'MacBook Pro M3', current: 95000, target: 280000, category: 'Tech', targetDate: '2026-06-30' },
+  { id: 2, title: 'Emergency Reserve', current: 120000, target: 300000, category: 'Safety', targetDate: '2026-12-31' },
+  { id: 3, title: 'Summer Travel Fund', current: 30000, target: 100000, category: 'Travel', targetDate: '2026-08-15' }
 ];
 
 export default function App() {
@@ -187,9 +220,9 @@ export default function App() {
             saveSetting('initialized', true)
           ]);
         } else {
-          setTransactions(storedTransactions);
-          setBudgets(storedBudgets);
-          setSavingsGoals(storedSavingsGoals);
+          setTransactions(migrateLegacyRecords(storedTransactions, LEGACY_DEMO_MIGRATIONS.transactions));
+          setBudgets(migrateLegacyRecords(storedBudgets, LEGACY_DEMO_MIGRATIONS.budgets));
+          setSavingsGoals(migrateLegacyRecords(storedSavingsGoals, LEGACY_DEMO_MIGRATIONS.savingsGoals));
         }
 
         if (typeof storedDarkMode === 'boolean') setDarkMode(storedDarkMode);
@@ -319,9 +352,7 @@ export default function App() {
       window.speechSynthesis.cancel(); // Stop current queue
 
       // Format text for natural pronunciation
-      const cleanText = text
-        .replace(/\$/g, ' DA ')
-        .replace(/(\d+)\.(\d{2})/g, '$1 DA and $2 cents');
+      const cleanText = text;
 
       const utterance = new SpeechSynthesisUtterance(cleanText);
       utterance.lang = 'en-GB';
@@ -368,7 +399,7 @@ export default function App() {
     if (activeTab === 'transactions') {
       const transactionList = filteredTransactions
         .slice(0, 10)
-        .map((transaction) => `${transaction.description}, ${transaction.category}, ${transaction.amount.toFixed(2)} DA`)
+        .map((transaction) => `${transaction.description}, ${transaction.category}, ${formatDZD(transaction.amount)} DA`)
         .join('. ');
       return `Transactions page. ${filteredTransactions.length} transactions found. ${transactionList || 'No transactions found.'}`;
     }
@@ -379,7 +410,7 @@ export default function App() {
           const spent = transactions
             .filter((transaction) => transaction.type === 'expense' && transaction.category === budget.category)
             .reduce((sum, transaction) => sum + transaction.amount, 0);
-          return `${budget.category}: ${spent.toFixed(2)} DA spent of ${budget.limit.toFixed(2)} DA`;
+          return `${budget.category}: ${formatDZD(spent)} DA spent of ${formatDZD(budget.limit)} DA`;
         })
         .join('. ');
       return `Budget Manager page. ${budgetList}`;
@@ -387,12 +418,12 @@ export default function App() {
 
     if (activeTab === 'savings') {
       const goalList = savingsGoals
-        .map((goal) => `${goal.title}: ${goal.current.toFixed(2)} DA saved of ${goal.target.toFixed(2)} DA`)
+        .map((goal) => `${goal.title}: ${formatDZD(goal.current)} DA saved of ${formatDZD(goal.target)} DA`)
         .join('. ');
       return `Savings Goals page. ${goalList || 'No savings goals found.'}`;
     }
 
-    return `EcoBudget Financial Summary. Total Balance is ${metrics.totalBalance.toFixed(2)} DA. Monthly spending is ${metrics.totalExpense.toFixed(2)} DA. Total savings goals total ${metrics.totalSaved.toFixed(2)} DA. Your budget health index is ${metrics.healthIndex} out of 100.`;
+    return `EcoBudget Financial Summary. Total Balance is ${formatDZD(metrics.totalBalance)} DA. Monthly spending is ${formatDZD(metrics.totalExpense)} DA. Total savings goals total ${formatDZD(metrics.totalSaved)} DA. Your budget health index is ${metrics.healthIndex} out of 100.`;
   };
 
   const togglePageReader = () => {
@@ -491,7 +522,7 @@ export default function App() {
       return g;
     }));
 
-    showToast(`${transferType === 'deposit' ? 'Deposited' : 'Withdrew'} DA ${amt.toFixed(2)} for ${transferGoal.title}`);
+    showToast(`${transferType === 'deposit' ? 'Deposited' : 'Withdrew'} DA ${formatDZD(amt)} for ${transferGoal.title}`);
     setTransferGoal(null);
     setTransferAmount('');
   };
@@ -807,7 +838,7 @@ export default function App() {
                   </div>
                 </div>
                 <div className="text-2xl font-extrabold tracking-tight">
-                  DA {animBalance.toFixed(2)}
+                  DA {formatDZD(animBalance)}
                 </div>
                 <div className="flex items-center gap-1.5 mt-2 text-xs text-emerald-500 font-medium">
                   <TrendingUp className="w-4 h-4" />
@@ -823,7 +854,7 @@ export default function App() {
                   </div>
                 </div>
                 <div className="text-2xl font-extrabold tracking-tight">
-                  DA {animExpense.toFixed(2)}
+                  DA {formatDZD(animExpense)}
                 </div>
                 <div className="flex items-center gap-1.5 mt-2 text-xs text-amber-500 font-medium">
                   <TrendingDown className="w-4 h-4" />
@@ -839,7 +870,7 @@ export default function App() {
                   </div>
                 </div>
                 <div className="text-2xl font-extrabold tracking-tight">
-                  DA {animSaved.toFixed(2)}
+                  DA {formatDZD(animSaved)}
                 </div>
                 <div className="flex items-center gap-1.5 mt-2 text-xs text-emerald-500 font-medium">
                   <ShieldCheck className="w-4 h-4" />
@@ -911,7 +942,7 @@ export default function App() {
                       <div className={`font-extrabold text-sm ${
                         tx.type === 'income' ? 'text-emerald-500' : 'dark:text-gray-100 text-[#1C1C1E]'
                       }`}>
-                        {tx.type === 'income' ? '+' : '-'}DA {tx.amount.toFixed(2)}
+                        {tx.type === 'income' ? '+' : '-'}DA {formatDZD(tx.amount)}
                       </div>
                     </div>
                   ))}
@@ -953,7 +984,7 @@ export default function App() {
                               </span>
                             )}
                           </div>
-                          <span className="opacity-70">DA {spent.toFixed(0)} / DA {b.limit}</span>
+                          <span className="opacity-70">DA {formatDZD(spent)} / DA {formatDZD(b.limit)}</span>
                         </div>
 
                         <div className="w-full bg-gray-200 dark:bg-[#3A3A3C] h-2 rounded-full overflow-hidden">
@@ -1061,7 +1092,7 @@ export default function App() {
                         <td className={`py-4 px-3 text-right font-black text-sm ${
                           tx.type === 'income' ? 'text-[#34C759]' : 'dark:text-white text-gray-900'
                         }`}>
-                          {tx.type === 'income' ? '+' : '-'}DA {tx.amount.toFixed(2)}
+                          {tx.type === 'income' ? '+' : '-'}DA {formatDZD(tx.amount)}
                         </td>
                         <td className="py-4 px-3 text-center">
                           <div className="flex items-center justify-center gap-2">
@@ -1138,12 +1169,12 @@ export default function App() {
                               </span>
                             )}
                           </div>
-                          <p className="text-xs opacity-60">DA {remaining.toFixed(2)} remaining safe spend</p>
+                          <p className="text-xs opacity-60">DA {formatDZD(remaining)} remaining safe spend</p>
                         </div>
                       </div>
 
                       <div className="text-right">
-                        <div className="text-sm font-semibold">Limit: DA {b.limit}</div>
+                        <div className="text-sm font-semibold">Limit: DA {formatDZD(b.limit)}</div>
                         <input
                           type="number"
                           defaultValue={b.limit}
@@ -1155,7 +1186,7 @@ export default function App() {
 
                     <div className="space-y-1">
                       <div className="flex justify-between text-xs font-semibold opacity-70">
-                        <span>Spent: DA {spent.toFixed(2)}</span>
+                        <span>Spent: DA {formatDZD(spent)}</span>
                         <span>{ratio.toFixed(0)}%</span>
                       </div>
                       <div className="w-full bg-gray-200 dark:bg-[#3A3A3C] h-3 rounded-full overflow-hidden">
@@ -1208,8 +1239,8 @@ export default function App() {
 
                       <div className="space-y-1">
                         <div className="flex justify-between text-xs font-semibold">
-                          <span>Saved: DA {goal.current.toFixed(2)}</span>
-                          <span className="opacity-70">DA {goal.target.toFixed(2)}</span>
+                          <span>Saved: DA {formatDZD(goal.current)}</span>
+                          <span className="opacity-70">DA {formatDZD(goal.target)}</span>
                         </div>
                         <div className="w-full bg-gray-200 dark:bg-[#3A3A3C] h-2.5 rounded-full overflow-hidden">
                           <div 
@@ -1294,11 +1325,11 @@ export default function App() {
                   <input
                     name="amount"
                     type="number"
-                    step="0.01"
+                    step="1"
                     required
                     defaultValue={editingTx ? editingTx.amount : ''}
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-[#3A3A3C] bg-white dark:bg-[#1C1C1E] text-[#1C1C1E] dark:text-[#F2F2F7] placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:ring-2 focus:ring-[#007AFF] text-sm"
-                    placeholder="0.00"
+                    placeholder="12500"
                   />
                 </div>
 
@@ -1404,12 +1435,12 @@ export default function App() {
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1 opacity-70">Transfer Amount (DA)</label>
                 <input
                   type="number"
-                  step="0.01"
+                  step="1"
                   required
                   value={transferAmount}
                   onChange={(e) => setTransferAmount(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-[#3A3A3C] bg-white dark:bg-[#1C1C1E] text-[#1C1C1E] dark:text-[#F2F2F7] placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:ring-2 focus:ring-[#007AFF] text-sm"
-                  placeholder="0.00"
+                  placeholder="5000"
                 />
               </div>
 
@@ -1473,10 +1504,10 @@ export default function App() {
                   <input
                     name="target"
                     type="number"
-                    step="0.01"
+                    step="1"
                     required
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-[#3A3A3C] bg-white dark:bg-[#1C1C1E] text-[#1C1C1E] dark:text-[#F2F2F7] placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:ring-2 focus:ring-[#007AFF] text-sm"
-                    placeholder="1000.00"
+                    placeholder="100000"
                   />
                 </div>
 
