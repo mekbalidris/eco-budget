@@ -87,6 +87,14 @@ function useAnimatedNumber(targetValue, duration = 800, disabled = false) {
 // --- INITIAL MOCK DATA & CONSTANTS ---
 const CATEGORIES = ['Food & Dining', 'Transportation', 'Utilities', 'Entertainment', 'Health', 'Income'];
 const formatDZD = (amount) => new Intl.NumberFormat('fr-DZ', { maximumFractionDigits: 0 }).format(amount);
+const BUDGET_CATEGORY_COLORS = {
+  'Food & Dining': '#F97316',
+  Transportation: '#3B82F6',
+  Utilities: '#A855F7',
+  Entertainment: '#EC4899',
+  Health: '#14B8A6',
+  Income: '#64748B'
+};
 
 const LEGACY_DEMO_MIGRATIONS = {
   transactions: [
@@ -95,6 +103,13 @@ const LEGACY_DEMO_MIGRATIONS = {
     { id: 3, oldValues: { amount: 1250 }, updates: { amount: 85000 } },
     { id: 4, oldValues: { amount: 95.2 }, updates: { amount: 5800 } },
     { id: 5, oldValues: { amount: 28.99 }, updates: { amount: 2800 } }
+  ],
+  transactionDates: [
+    { id: 1, oldValues: { amount: 12500, date: '2026-03-28' }, updates: { date: '2026-01-18' } },
+    { id: 2, oldValues: { amount: 2500, date: '2026-03-27' }, updates: { date: '2026-04-09' } },
+    { id: 3, oldValues: { amount: 85000, date: '2026-03-25' }, updates: { date: '2026-07-22' } },
+    { id: 4, oldValues: { amount: 5800, date: '2026-03-22' }, updates: { date: '2026-10-14' } },
+    { id: 5, oldValues: { amount: 2800, date: '2026-03-20' }, updates: { date: '2026-12-03' } }
   ],
   budgets: [
     { id: 1, oldValues: { limit: 350 }, updates: { limit: 45000 } },
@@ -140,11 +155,11 @@ function CategoryIcon({ category, className = "w-4 h-4" }) {
 }
 
 const INITIAL_TRANSACTIONS = [
-  { id: 1, description: 'Organic Grocery Market', amount: 12500, category: 'Food & Dining', type: 'expense', date: '2026-03-28', note: 'Weekly produce & pantry items' },
-  { id: 2, description: 'Monthly bus & tram pass', amount: 2500, category: 'Transportation', type: 'expense', date: '2026-03-27', note: 'Monthly city transport pass' },
-  { id: 3, description: 'Client Consulting Retainer', amount: 85000, category: 'Income', type: 'income', date: '2026-03-25', note: 'Monthly consulting income' },
-  { id: 4, description: 'Electric Power Bill', amount: 5800, category: 'Utilities', type: 'expense', date: '2026-03-22', note: 'Monthly electricity and gas bill' },
-  { id: 5, description: 'Cinema & Snack Package', amount: 2800, category: 'Entertainment', type: 'expense', date: '2026-03-20', note: 'Cinema tickets and snacks' }
+  { id: 1, description: 'Organic Grocery Market', amount: 12500, category: 'Food & Dining', type: 'expense', date: '2026-01-18', note: 'Weekly produce & pantry items' },
+  { id: 2, description: 'Monthly bus & tram pass', amount: 2500, category: 'Transportation', type: 'expense', date: '2026-04-09', note: 'Monthly city transport pass' },
+  { id: 3, description: 'Client Consulting Retainer', amount: 85000, category: 'Income', type: 'income', date: '2026-07-22', note: 'Monthly consulting income' },
+  { id: 4, description: 'Electric Power Bill', amount: 5800, category: 'Utilities', type: 'expense', date: '2026-10-14', note: 'Monthly electricity and gas bill' },
+  { id: 5, description: 'Cinema & Snack Package', amount: 2800, category: 'Entertainment', type: 'expense', date: '2026-12-03', note: 'Cinema tickets and snacks' }
 ];
 
 const INITIAL_BUDGETS = [
@@ -220,7 +235,8 @@ export default function App() {
             saveSetting('initialized', true)
           ]);
         } else {
-          setTransactions(migrateLegacyRecords(storedTransactions, LEGACY_DEMO_MIGRATIONS.transactions));
+          const migratedTransactions = migrateLegacyRecords(storedTransactions, LEGACY_DEMO_MIGRATIONS.transactions);
+          setTransactions(migrateLegacyRecords(migratedTransactions, LEGACY_DEMO_MIGRATIONS.transactionDates));
           setBudgets(migrateLegacyRecords(storedBudgets, LEGACY_DEMO_MIGRATIONS.budgets));
           setSavingsGoals(migrateLegacyRecords(storedSavingsGoals, LEGACY_DEMO_MIGRATIONS.savingsGoals));
         }
@@ -343,6 +359,22 @@ export default function App() {
       });
     }
   }, [activeTab, isMobileNavOpen]);
+
+  useEffect(() => {
+    if (!isMobileNavOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setIsMobileNavOpen(false);
+    };
+
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [isMobileNavOpen]);
 
   // Text-to-speech is controlled only by the page reader button.
   const speakText = (text) => {
@@ -471,6 +503,39 @@ export default function App() {
     };
   }, [transactions, budgets, savingsGoals]);
 
+  const spendingBreakdown = useMemo(() => {
+    const categories = Array.from(new Set([
+      ...budgets.map((budget) => budget.category),
+      ...transactions.filter((transaction) => transaction.type === 'expense').map((transaction) => transaction.category)
+    ]))
+      .map((category) => ({
+        category,
+        spent: transactions
+          .filter((transaction) => transaction.type === 'expense' && transaction.category === category)
+          .reduce((sum, transaction) => sum + transaction.amount, 0),
+        color: BUDGET_CATEGORY_COLORS[category] || '#64748B'
+      }))
+      .sort((a, b) => b.spent - a.spent);
+
+    const total = categories.reduce((sum, category) => sum + category.spent, 0);
+    let accumulatedPercentage = 0;
+    const segments = categories
+      .filter((category) => category.spent > 0)
+      .map((category) => {
+        const start = accumulatedPercentage;
+        accumulatedPercentage += (category.spent / total) * 100;
+        return `${category.color} ${start}% ${accumulatedPercentage}%`;
+      });
+
+    return {
+      categories,
+      total,
+      gradient: segments.length
+        ? `conic-gradient(${segments.join(', ')})`
+        : 'conic-gradient(#9CA3AF 0% 100%)'
+    };
+  }, [transactions, budgets]);
+
   const animBalance = useAnimatedNumber(metrics.totalBalance, 800, reduceMotion);
   const animExpense = useAnimatedNumber(metrics.totalExpense, 800, reduceMotion);
   const animSaved = useAnimatedNumber(metrics.totalSaved, 800, reduceMotion);
@@ -545,7 +610,12 @@ export default function App() {
 
   const headerClass = highContrast
     ? (darkMode ? 'bg-black border-b-2 border-yellow-400 text-white' : 'bg-white border-b-2 border-black text-black')
-    : (darkMode ? 'bg-[#1C1C1E]/90 border-b border-[#3A3A3C] backdrop-blur-md text-white' : 'bg-[#F5F5F7]/90 border-b border-[#E5E5EA] backdrop-blur-md text-[#1C1C1E]');
+    : (darkMode
+      ? 'bg-[#1C1C1E]/90 border-b border-[#3A3A3C] md:backdrop-blur-md text-white'
+      : 'bg-[#F5F5F7]/90 border-b border-[#E5E5EA] md:backdrop-blur-md text-[#1C1C1E]');
+  const chartCenterClass = highContrast
+    ? (darkMode ? 'bg-black' : 'bg-white')
+    : (darkMode ? 'bg-[#2C2C2E]' : 'bg-white');
 
   return (
     <div className={`min-h-screen transition-colors ${reduceMotion ? '' : 'duration-300'} ${darkMode ? 'bg-[#1C1C1E] text-[#F2F2F7]' : 'bg-[#F5F5F7] text-[#1C1C1E]'} ${fontClass}`}>
@@ -611,15 +681,39 @@ export default function App() {
             </div>
           </div>
 
-          <nav 
+          {isMobileNavOpen && (
+            <button
+              type="button"
+              onClick={() => setIsMobileNavOpen(false)}
+              className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px] md:hidden"
+              aria-label="Close navigation menu"
+            />
+          )}
+
+          <nav
             id="primary-navigation"
             ref={navContainerRef}
-            className={`${isMobileNavOpen ? 'flex' : 'hidden'} md:flex relative items-center p-1 rounded-xl gap-1 overflow-x-auto w-full md:w-auto ${
-              darkMode ? 'bg-[#2C2C2E]' : 'bg-[#E5E5EA]'
+            aria-label="Primary navigation"
+            className={`fixed inset-y-0 right-0 z-[60] flex w-[min(85vw,20rem)] flex-col gap-2 overflow-y-auto p-6 shadow-2xl transition-transform ${
+              isMobileNavOpen ? 'translate-x-0' : 'translate-x-full'
+            } ${reduceMotion ? 'duration-0' : 'duration-300 ease-in-out'} md:static md:z-auto md:w-auto md:translate-x-0 md:flex-row md:items-center md:gap-1 md:overflow-visible md:rounded-xl md:p-1 md:shadow-none ${
+              darkMode ? 'bg-[#1C1C1E] md:bg-[#2C2C2E]' : 'bg-white md:bg-[#E5E5EA]'
             }`}
           >
+            <div className="mb-4 flex items-center justify-between md:hidden">
+              <span className="text-lg font-bold">Menu</span>
+              <button
+                type="button"
+                onClick={() => setIsMobileNavOpen(false)}
+                className={`rounded-lg p-2 ${darkMode ? 'bg-[#2C2C2E]' : 'bg-gray-100'}`}
+                aria-label="Close navigation menu"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
             <div
-              className={`absolute top-1 bottom-1 rounded-lg transition-all ${
+              className={`absolute top-1 bottom-1 hidden rounded-lg transition-all md:block ${
                 reduceMotion ? 'duration-0' : 'duration-300 ease-out'
               } ${darkMode ? 'bg-[#3A3A3C]' : 'bg-white shadow-sm'}`}
               style={{
@@ -642,9 +736,9 @@ export default function App() {
                   key={tab.id}
                   data-tab={tab.id}
                   onClick={() => handleTabSwitch(tab.id, tab.label)}
-                  className={`relative z-10 flex items-center gap-2 px-3 py-2 rounded-lg font-medium whitespace-nowrap min-h-[44px] transition-colors ${
+                  className={`relative z-10 flex min-h-[48px] w-full items-center justify-start gap-3 rounded-xl px-3 py-2 font-medium whitespace-nowrap transition-colors md:min-h-[44px] md:w-auto md:justify-center md:gap-2 md:rounded-lg ${
                     isActive
-                      ? (darkMode ? 'text-white' : 'text-[#1C1C1E]')
+                      ? (darkMode ? 'bg-[#2C2C2E] text-white md:bg-transparent' : 'bg-gray-100 text-[#1C1C1E] shadow-sm md:bg-transparent md:shadow-none')
                       : (darkMode ? 'text-gray-400 hover:text-white' : 'text-gray-600 hover:text-black')
                   }`}
                 >
@@ -1126,6 +1220,50 @@ export default function App() {
               <h2 className="text-2xl font-bold tracking-tight">Monthly Budget Manager</h2>
               <p className="text-sm opacity-60">Set Spending Limits per Category</p>
             </div>
+
+            <section className={`p-6 rounded-2xl ${cardClass}`} aria-labelledby="spending-breakdown-title">
+              <div>
+                <h3 id="spending-breakdown-title" className="font-bold text-lg">Spending by Category</h3>
+                <p className="text-sm opacity-60">See which categories account for the most expenses.</p>
+              </div>
+
+              <div className="mt-5 grid grid-cols-1 items-center gap-6 sm:grid-cols-[11rem_1fr]">
+                <div
+                  className="relative mx-auto h-44 w-44 rounded-full"
+                  style={{ background: spendingBreakdown.gradient }}
+                  role="img"
+                  aria-label={`Expense breakdown. Total spending: ${formatDZD(spendingBreakdown.total)} DA.`}
+                >
+                  <div className={`absolute inset-5 flex flex-col items-center justify-center rounded-full ${chartCenterClass}`}>
+                    <span className="text-xs opacity-60">Total spent</span>
+                    <span className="mt-1 text-center text-lg font-extrabold">DA {formatDZD(spendingBreakdown.total)}</span>
+                  </div>
+                </div>
+
+                <ul className="space-y-3">
+                  {spendingBreakdown.categories.map(({ category, spent, color }) => {
+                    const percentage = spendingBreakdown.total
+                      ? Math.round((spent / spendingBreakdown.total) * 100)
+                      : 0;
+
+                    return (
+                      <li key={category} className="flex items-center gap-3 text-sm">
+                        <span
+                          className="h-3 w-3 shrink-0 rounded-full"
+                          style={{ backgroundColor: color }}
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 flex-1 truncate font-medium">{category}</span>
+                        <span className="shrink-0 text-right">
+                          <span className="font-semibold">{percentage}%</span>
+                          <span className="ml-2 opacity-70">DA {formatDZD(spent)}</span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </section>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {budgets.map(b => {
