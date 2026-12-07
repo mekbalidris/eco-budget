@@ -87,6 +87,12 @@ function useAnimatedNumber(targetValue, duration = 800, disabled = false) {
 // --- INITIAL MOCK DATA & CONSTANTS ---
 const CATEGORIES = ['Food & Dining', 'Transportation', 'Utilities', 'Entertainment', 'Health', 'Income'];
 const formatDZD = (amount) => new Intl.NumberFormat('fr-DZ', { maximumFractionDigits: 0 }).format(amount);
+const toDateInputValue = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 const BUDGET_CATEGORY_COLORS = {
   'Food & Dining': '#F97316',
   Transportation: '#3B82F6',
@@ -305,6 +311,11 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedType, setSelectedType] = useState('All');
+  const [reportFromDate, setReportFromDate] = useState(() => {
+    const today = new Date();
+    return toDateInputValue(new Date(today.getFullYear(), today.getMonth(), 1));
+  });
+  const [reportToDate, setReportToDate] = useState(() => toDateInputValue(new Date()));
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
@@ -604,6 +615,137 @@ export default function App() {
     });
   }, [transactions, searchQuery, selectedCategory, selectedType]);
 
+  const reportTransactions = useMemo(() => transactions
+    .filter((transaction) => transaction.date >= reportFromDate && transaction.date <= reportToDate)
+    .sort((a, b) => a.date.localeCompare(b.date)), [transactions, reportFromDate, reportToDate]);
+  const reportTotals = useMemo(() => reportTransactions.reduce((totals, transaction) => {
+    if (transaction.type === 'income') totals.income += transaction.amount;
+    else totals.expenses += transaction.amount;
+    return totals;
+  }, { income: 0, expenses: 0 }), [reportTransactions]);
+  const isReportRangeInvalid = !reportFromDate || !reportToDate || reportFromDate > reportToDate;
+
+  const handleDownloadReport = async () => {
+    if (isReportRangeInvalid) return;
+
+    try {
+    const { jsPDF } = await import('jspdf');
+    const pdf = new jsPDF();
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const margin = 16;
+    const rightEdge = pageWidth - margin;
+    let y = 20;
+
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(20);
+    pdf.setTextColor(31, 41, 55);
+    pdf.text('EcoBudget Financial Recap', margin, y);
+
+    y += 8;
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(10);
+    pdf.setTextColor(107, 114, 128);
+    pdf.text(`Period: ${reportFromDate} to ${reportToDate}`, margin, y);
+    pdf.text(`Generated: ${toDateInputValue(new Date())}`, rightEdge, y, { align: 'right' });
+
+    y += 8;
+    pdf.setDrawColor(229, 231, 235);
+    pdf.line(margin, y, rightEdge, y);
+    y += 12;
+
+    const summaryItems = [
+      { label: 'Income', amount: reportTotals.income, color: [22, 163, 74] },
+      { label: 'Expenses', amount: reportTotals.expenses, color: [220, 38, 38] },
+      { label: 'Net total', amount: reportTotals.income - reportTotals.expenses, color: [37, 99, 235] }
+    ];
+    const summaryWidth = (rightEdge - margin - 12) / 3;
+    summaryItems.forEach((item, index) => {
+      const x = margin + index * (summaryWidth + 6);
+      pdf.setFillColor(245, 247, 250);
+      pdf.roundedRect(x, y, summaryWidth, 24, 2, 2, 'F');
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(9);
+      pdf.setTextColor(107, 114, 128);
+      pdf.text(item.label, x + 4, y + 7);
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(12);
+      pdf.setTextColor(...item.color);
+      pdf.text(`${item.amount < 0 ? '-' : ''}DA ${Math.abs(Math.round(item.amount)).toLocaleString('en-US')}`, x + 4, y + 17);
+    });
+
+    y += 33;
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(9);
+    pdf.setTextColor(75, 85, 99);
+    pdf.text(`Transactions: ${reportTransactions.length}`, margin, y);
+    y += 8;
+
+    const drawTableHeader = () => {
+      pdf.setFillColor(37, 99, 235);
+      pdf.rect(margin, y, rightEdge - margin, 9, 'F');
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(8);
+      pdf.setTextColor(255, 255, 255);
+      pdf.text('DATE', margin + 3, y + 6);
+      pdf.text('DESCRIPTION', margin + 32, y + 6);
+      pdf.text('CATEGORY', margin + 95, y + 6);
+      pdf.text('TYPE', margin + 140, y + 6);
+      pdf.text('AMOUNT (DA)', rightEdge - 3, y + 6, { align: 'right' });
+      y += 9;
+    };
+
+    drawTableHeader();
+    if (!reportTransactions.length) {
+      y += 10;
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(10);
+      pdf.setTextColor(107, 114, 128);
+      pdf.text('No transactions in this date range.', margin, y);
+    }
+
+    reportTransactions.forEach((transaction) => {
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(8);
+      const descriptionLines = pdf.splitTextToSize(transaction.description || '', 59);
+      const categoryLines = pdf.splitTextToSize(transaction.category || '', 41);
+      const rowHeight = Math.max(descriptionLines.length, categoryLines.length, 1) * 4 + 5;
+
+      if (y + rowHeight > pageHeight - margin) {
+        pdf.addPage();
+        y = margin;
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(12);
+        pdf.setTextColor(31, 41, 55);
+        pdf.text('EcoBudget Financial Recap (continued)', margin, y);
+        y += 8;
+        drawTableHeader();
+      }
+
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(8);
+      pdf.setTextColor(55, 65, 81);
+      pdf.text(transaction.date, margin + 3, y + 5);
+      pdf.text(descriptionLines, margin + 32, y + 5);
+      pdf.text(categoryLines, margin + 95, y + 5);
+      pdf.setTextColor(transaction.type === 'income' ? 22 : 220, transaction.type === 'income' ? 163 : 38, transaction.type === 'income' ? 74 : 38);
+      pdf.text(transaction.type === 'income' ? 'INCOME' : 'EXPENSE', margin + 140, y + 5);
+      const amountPrefix = transaction.type === 'income' ? '+' : '-';
+      pdf.text(`${amountPrefix}${Math.round(transaction.amount).toLocaleString('en-US')}`, rightEdge - 3, y + 5, { align: 'right' });
+
+      y += rowHeight;
+      pdf.setDrawColor(229, 231, 235);
+      pdf.line(margin, y, rightEdge, y);
+    });
+
+    pdf.save(`EcoBudget-recap-${reportFromDate}-to-${reportToDate}.pdf`);
+    showToast('Financial recap PDF downloaded');
+    } catch (error) {
+      console.error('Failed to generate financial recap PDF:', error);
+      showToast('Could not generate the PDF recap. Please try again.', 'error');
+    }
+  };
+
   const fontClass = 'text-sm';
 
   const cardClass = highContrast
@@ -628,7 +770,9 @@ export default function App() {
           role="status"
           aria-live="polite"
           className={`fixed top-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg font-medium border ${
-            toast.type === 'info' 
+            toast.type === 'error'
+              ? 'bg-red-600 text-white border-red-400'
+              : toast.type === 'info'
               ? 'bg-[#007AFF] text-white border-blue-400' 
               : 'bg-[#34C759] text-white border-green-400'
           } ${reduceMotion ? '' : 'animate-bounce'}`}
@@ -1212,6 +1356,61 @@ export default function App() {
                 </tbody>
               </table>
             </div>
+
+            <section className={`p-4 rounded-2xl space-y-4 ${cardClass}`} aria-labelledby="report-range-title">
+              <div>
+                <h3 id="report-range-title" className="font-bold text-base">Download a financial recap</h3>
+                <p className="text-sm opacity-60">Choose a date range for your income and expense report.</p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                <label className="space-y-1 text-sm font-medium">
+                  <span className="block">From</span>
+                  <input
+                    type="date"
+                    required
+                    value={reportFromDate}
+                    max={reportToDate}
+                    onChange={(event) => setReportFromDate(event.target.value)}
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-[#007AFF] dark:border-[#3A3A3C] dark:bg-[#1C1C1E] dark:text-[#F2F2F7]"
+                  />
+                </label>
+
+                <label className="space-y-1 text-sm font-medium">
+                  <span className="block">To</span>
+                  <input
+                    type="date"
+                    required
+                    value={reportToDate}
+                    min={reportFromDate}
+                    onChange={(event) => setReportToDate(event.target.value)}
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-[#1C1C1E] focus:outline-none focus:ring-2 focus:ring-[#007AFF] dark:border-[#3A3A3C] dark:bg-[#1C1C1E] dark:text-[#F2F2F7]"
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadReport}
+                  disabled={isReportRangeInvalid}
+                  className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#007AFF] px-5 py-2.5 font-semibold text-white shadow-sm transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Receipt className="h-4 w-4" />
+                  <span>Download PDF</span>
+                </button>
+              </div>
+
+              {isReportRangeInvalid ? (
+                <p className="text-sm font-medium text-red-600" role="alert">
+                  {!reportFromDate || !reportToDate
+                    ? 'Choose both a start and end date.'
+                    : 'The start date must be on or before the end date.'}
+                </p>
+              ) : (
+                <p className="text-sm opacity-75" aria-live="polite">
+                  {reportTransactions.length} transactions · Income DA {formatDZD(reportTotals.income)} · Expenses DA {formatDZD(reportTotals.expenses)} · Net DA {formatDZD(reportTotals.income - reportTotals.expenses)}
+                </p>
+              )}
+            </section>
           </div>
         )}
 
