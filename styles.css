@@ -11,3 +11,23 @@ body,
 body {
   margin: 0;
 }
+
+[data-font-size="large"] {
+  --text-xs: calc(0.75rem * 1.25);
+  --text-sm: calc(0.875rem * 1.25);
+  --text-base: calc(1rem * 1.25);
+  --text-lg: calc(1.125rem * 1.25);
+  --text-xl: calc(1.25rem * 1.25);
+  --text-2xl: calc(1.5rem * 1.25);
+  --text-3xl: calc(1.875rem * 1.25);
+}
+
+[data-font-size="xlarge"] {
+  --text-xs: calc(0.75rem * 1.5);
+  --text-sm: calc(0.875rem * 1.5);
+  --text-base: calc(1rem * 1.5);
+  --text-lg: calc(1.125rem * 1.5);
+  --text-xl: calc(1.25rem * 1.5);
+  --text-2xl: calc(1.5rem * 1.5);
+  --text-3xl: calc(1.875rem * 1.5);
+}

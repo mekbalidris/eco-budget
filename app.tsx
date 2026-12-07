@@ -113,7 +113,9 @@ const LEGACY_DEMO_MIGRATIONS = {
   ],
   budgets: [
     { id: 1, oldValues: { limit: 350 }, updates: { limit: 45000 } },
-    { id: 2, oldValues: { limit: 120 }, updates: { limit: 8000 } },
+    { id: 2, oldValues: { limit: 120 }, updates: { limit: 500 } },
+    { id: 2, oldValues: { limit: 8000 }, updates: { limit: 500 } },
+    { id: 2, oldValues: { limit: 133 }, updates: { limit: 500 } },
     { id: 3, oldValues: { limit: 150 }, updates: { limit: 7000 } },
     { id: 3, oldValues: { limit: 10000 }, updates: { limit: 7000 } },
     { id: 4, oldValues: { limit: 100 }, updates: { limit: 7000 } },
@@ -164,7 +166,7 @@ const INITIAL_TRANSACTIONS = [
 
 const INITIAL_BUDGETS = [
   { id: 1, category: 'Food & Dining', limit: 45000 },
-  { id: 2, category: 'Transportation', limit: 8000 },
+  { id: 2, category: 'Transportation', limit: 500 },
   { id: 3, category: 'Utilities', limit: 7000 },
   { id: 4, category: 'Entertainment', limit: 7000 },
   { id: 5, category: 'Health', limit: 10000 }
@@ -602,7 +604,7 @@ export default function App() {
     });
   }, [transactions, searchQuery, selectedCategory, selectedType]);
 
-  const fontClass = fontSize === 'xlarge' ? 'text-lg' : fontSize === 'large' ? 'text-base' : 'text-sm';
+  const fontClass = 'text-sm';
 
   const cardClass = highContrast
     ? (darkMode ? 'bg-black border-2 border-yellow-400 text-white' : 'bg-white border-2 border-black text-black shadow-none')
@@ -618,7 +620,7 @@ export default function App() {
     : (darkMode ? 'bg-[#2C2C2E]' : 'bg-white');
 
   return (
-    <div className={`min-h-screen transition-colors ${reduceMotion ? '' : 'duration-300'} ${darkMode ? 'bg-[#1C1C1E] text-[#F2F2F7]' : 'bg-[#F5F5F7] text-[#1C1C1E]'} ${fontClass}`}>
+    <div data-font-size={fontSize} className={`min-h-screen transition-colors ${reduceMotion ? '' : 'duration-300'} ${darkMode ? 'bg-[#1C1C1E] text-[#F2F2F7]' : 'bg-[#F5F5F7] text-[#1C1C1E]'} ${fontClass}`}>
       
       {/* Toast Notification */}
       {toast && (
@@ -1017,7 +1019,7 @@ export default function App() {
                           <div className="flex items-center gap-2">
                             <span className="font-semibold text-sm">{tx.description}</span>
                             {showVisualLabels && (
-                              <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded uppercase tracking-wider ${
+                              <span className={`px-1.5 py-0.5 text-xs font-bold rounded uppercase tracking-wider ${
                                 tx.type === 'income' ? 'bg-emerald-500/20 text-[#34C759]' : 'bg-gray-200 dark:bg-[#3A3A3C] text-gray-600 dark:text-gray-300 border border-gray-300 dark:border-gray-600'
                               }`}>
                                 [{tx.type === 'income' ? 'INCOME' : 'EXPENSE'}]
@@ -1066,7 +1068,7 @@ export default function App() {
                           <div className="flex items-center gap-1.5">
                             <span>{b.category}</span>
                             {showVisualLabels && (
-                              <span className={`px-1 py-0.2 text-[9px] font-extrabold rounded ${
+                              <span className={`px-1 py-0.2 text-xs font-extrabold rounded ${
                                 ratio >= 90 ? 'bg-red-500 text-white' : ratio >= 75 ? 'bg-amber-500 text-white' : 'bg-green-500 text-white'
                               }`}>
                                 [{statusLabel}]
@@ -1295,7 +1297,7 @@ export default function App() {
                           <div className="flex items-center gap-2">
                             <h3 className="font-bold text-base">{b.category}</h3>
                             {showVisualLabels && (
-                              <span className={`px-2 py-0.5 text-[10px] font-extrabold rounded ${
+                              <span className={`px-2 py-0.5 text-xs font-extrabold rounded ${
                                 ratio >= 90 ? 'bg-red-500 text-white' : ratio >= 75 ? 'bg-amber-500 text-white' : 'bg-green-500 text-white'
                               }`}>
                                 [{alertTag}]
